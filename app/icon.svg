@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#111a2e" />
+  <rect x="6" y="6" width="116" height="116" rx="23" stroke="#f6e3b0" stroke-opacity="0.28" stroke-width="2" />
+  <!-- Crown -->
+  <path d="M40 38L36 22L50 30L64 17L78 30L92 22L88 38H40Z" fill="#ffffff" />
+  <circle cx="36" cy="20" r="3" fill="#f6e3b0" />
+  <circle cx="64" cy="14" r="3.5" fill="#f6e3b0" />
+  <circle cx="92" cy="20" r="3" fill="#f6e3b0" />
+  <rect x="40" y="40" width="48" height="5" rx="2.5" fill="#ffffff" />
+  <!-- Barber pole -->
+  <rect x="44" y="48" width="40" height="52" rx="7" fill="#ffffff" />
+  <path d="M44 59L66 48H80L44 68V59Z" fill="#111a2e" />
+  <path d="M44 77L84 56V66L44 87V77Z" fill="#111a2e" />
+  <path d="M44 95L84 74V84L57 100H44V95Z" fill="#111a2e" />
+  <!-- Base -->
+  <rect x="40" y="102" width="48" height="6" rx="3" fill="#ffffff" />
+  <path d="M52 108H76L71 114H57L52 108Z" fill="#f6e3b0" />
+</svg>
