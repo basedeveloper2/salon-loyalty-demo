@@ -1,6 +1,13 @@
 import { toCardViewData } from "@/lib/card-mapper";
-import { findClientByToken, getCardDetails, updateClientProfile } from "@/lib/store";
-import { ConfigError, salon } from "@/lib/supabase";
+import {
+  findClientByToken,
+  findSalonById,
+  getCardDetails,
+  resolveSalon,
+  toSalonInfo,
+  updateClientProfile,
+} from "@/lib/store";
+import { ConfigError } from "@/lib/supabase";
 
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token")?.trim() || "";
@@ -13,8 +20,11 @@ export async function GET(req: Request) {
     if (!client) {
       return Response.json({ error: "Card not found." }, { status: 404 });
     }
-    const { stamps, referralsJoined } = await getCardDetails(client.id);
-    return Response.json({ card: toCardViewData(client, stamps, referralsJoined, salon()) });
+    const salonRow = (await findSalonById(client.salon_id)) ?? (await resolveSalon());
+    const { stamps, referralsJoined, pendingReview } = await getCardDetails(client.id);
+    return Response.json({
+      card: toCardViewData(client, stamps, referralsJoined, toSalonInfo(salonRow), pendingReview),
+    });
   } catch (err) {
     if (err instanceof ConfigError) {
       return Response.json({ error: err.message }, { status: 500 });
@@ -54,8 +64,11 @@ export async function PATCH(req: Request) {
     if (!updated) {
       return Response.json({ error: "Card not found." }, { status: 404 });
     }
-    const { stamps, referralsJoined } = await getCardDetails(updated.id);
-    return Response.json({ card: toCardViewData(updated, stamps, referralsJoined, salon()) });
+    const salonRow = (await findSalonById(updated.salon_id)) ?? (await resolveSalon());
+    const { stamps, referralsJoined, pendingReview } = await getCardDetails(updated.id);
+    return Response.json({
+      card: toCardViewData(updated, stamps, referralsJoined, toSalonInfo(salonRow), pendingReview),
+    });
   } catch (err) {
     if (err instanceof ConfigError) {
       return Response.json({ error: err.message }, { status: 500 });

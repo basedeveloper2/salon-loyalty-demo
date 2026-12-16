@@ -1,33 +1,16 @@
-"use client";
-
+import { headers } from "next/headers";
 import StaffScreen from "@/components/screens/StaffScreen";
-import {
-  fetchAdminAnalytics,
-  fetchStaffClients,
-  fetchStaffServices,
-  fetchStaffStats,
-  saveAdminService,
-  submitStaffBroadcast,
-  submitStaffStamp,
-  toggleAdminService,
-} from "@/lib/client-api";
+import { resolveSalon, toSalonInfo } from "@/lib/store";
 
-export default function StaffPage() {
-  const salon = {
-    name: process.env.NEXT_PUBLIC_SALON_NAME || "FL Hair & Beauty Salon",
-    tagline: "Staff Portal",
-  };
-  return (
-    <StaffScreen
-      salon={salon}
-      onLoadStats={fetchStaffStats}
-      onLoadClients={fetchStaffClients}
-      onLoadServices={fetchStaffServices}
-      onSaveService={saveAdminService}
-      onToggleService={toggleAdminService}
-      onLoadAnalytics={fetchAdminAnalytics}
-      onStamp={submitStaffStamp}
-      onBroadcast={submitStaffBroadcast}
-    />
-  );
+export const dynamic = "force-dynamic";
+
+export default async function StaffPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ salon?: string }>;
+}) {
+  const { salon: slug } = await searchParams;
+  const host = (await headers()).get("host") ?? undefined;
+  const salonRow = await resolveSalon({ slug, host });
+  return <StaffScreen salon={toSalonInfo(salonRow)} />;
 }

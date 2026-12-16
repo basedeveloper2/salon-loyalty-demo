@@ -4,6 +4,7 @@ interface LoyaltyCardProps {
   clientName: string;
   halves: number;
   salonName?: string;
+  memberNumber?: string;
 }
 
 const TOTAL_STAMPS = 8;
@@ -13,22 +14,29 @@ export default function LoyaltyCard({
   clientName,
   halves,
   salonName = "FL Hair & Beauty Salon",
+  memberNumber,
 }: LoyaltyCardProps) {
   const left = Math.max(0, TOTAL_HALVES - halves) / 2;
   const isFreeReady = halves >= TOTAL_HALVES;
+  const filledLabel = `${Math.min(TOTAL_STAMPS, halves / 2)}/${TOTAL_STAMPS}`;
 
   return (
-    <section className="lcard" aria-label="Loyalty Card">
-      {/* Dark navy curved header with diagonal stripes */}
+    <section className="lcard lcard-vip" aria-label="Loyalty Card">
+      {/* Matte black curved header with warm orange diagonal sheen */}
       <div className="lcard-top">
         <div className="lcard-top-inner">
           <div className="lcard-avatar">
-            <UserIcon width={28} height={28} />
+            <UserIcon width={26} height={26} />
           </div>
           <div className="lcard-vdiv" aria-hidden="true" />
-          <div className="lcard-client">
-            <small>Client Name</small>
-            <strong>{clientName}</strong>
+          <div className="lcard-client" style={{ flex: 1, minWidth: 0 }}>
+            <small>{memberNumber ? `Member · ${memberNumber}` : "VIP Member"}</small>
+            <strong style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {clientName}
+            </strong>
+          </div>
+          <div className="lcard-brand-chip" aria-hidden="true">
+            <img src="/logo-icon.svg" alt="" width={34} height={34} />
           </div>
         </div>
         <svg className="lcard-wave" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
@@ -36,11 +44,14 @@ export default function LoyaltyCard({
         </svg>
       </div>
 
-      {/* Middle 8-stamp grid + Free Cut reward */}
+      {/* Middle 8-stamp grid + Free Service reward */}
       <div className="lcard-mid">
-        <div className="lcard-heading">
-          <StarIcon width={18} height={18} />
-          <h2>Loyalty Card</h2>
+        <div className="lcard-heading" style={{ justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <StarIcon width={18} height={18} style={{ color: "var(--accent)" }} />
+            <h2>VIP Loyalty Card</h2>
+          </div>
+          <span className="lcard-count-badge">{filledLabel}</span>
         </div>
 
         <div className="lcard-row">
@@ -72,7 +83,7 @@ export default function LoyaltyCard({
         </div>
 
         <div className="lcard-pill">
-          <CalendarIcon width={18} height={18} />
+          <CalendarIcon width={18} height={18} style={{ color: "var(--accent)" }} />
           <span>
             {isFreeReady ? (
               <strong>Your next service is free!</strong>
@@ -86,14 +97,14 @@ export default function LoyaltyCard({
         </div>
       </div>
 
-      {/* Dark navy curved footer */}
+      {/* Matte black curved footer */}
       <div className="lcard-bot">
         <svg className="lcard-bot-wave" viewBox="0 0 400 18" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0,0 L400,0 L400,6 Q200,22 0,6 Z" fill="#ffffff" />
         </svg>
         <div className="lcard-bot-line">
           <span />
-          <ScissorsIcon width={16} height={16} />
+          <ScissorsIcon width={16} height={16} style={{ color: "var(--accent)" }} />
           <span />
         </div>
         <div className="lcard-bot-name">{salonName}</div>

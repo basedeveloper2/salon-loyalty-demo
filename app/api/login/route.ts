@@ -1,28 +1,42 @@
+import { findClientByIdentifier, resolveSalon } from "@/lib/store";
 import { ConfigError } from "@/lib/supabase";
-import { findClientByMemberNumber } from "@/lib/store";
 
 export async function POST(req: Request) {
-  let body: { memberNumber?: unknown };
+  let body: { identifier?: unknown; memberNumber?: unknown; salonSlug?: unknown };
   try {
     body = await req.json();
   } catch {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const memberNumber = typeof body?.memberNumber === "string" ? body.memberNumber.trim() : "";
-  if (memberNumber.length < 4) {
-    return Response.json({ error: "Write your member number to open your card." }, { status: 400 });
+  const rawIdentifier =
+    typeof body?.identifier === "string"
+      ? body.identifier.trim()
+      : typeof body?.memberNumber === "string"
+        ? body.memberNumber.trim()
+        : "";
+
+  if (rawIdentifier.length < 4) {
+    return Response.json({ error: "Enter your phone number or member number." }, { status: 400 });
   }
 
   try {
-    const client = await findClientByMemberNumber(memberNumber);
+    const salon = await resolveSalon({
+      slug: typeof body?.salonSlug === "string" ? body.salonSlug : undefined,
+      host: req.headers.get("host") ?? undefined,
+    });
+    const client = await findClientByIdentifier(salon.id, rawIdentifier);
     if (!client) {
       return Response.json(
-        { error: "No loyalty card found for that member number. Please get a loyalty card first." },
+        { error: "No loyalty card found for that phone or member number." },
         { status: 404 }
       );
     }
-    return Response.json({ token: client.token, memberNumber: client.member_number });
+    return Response.json({
+      token: client.token,
+      memberNumber: client.member_number,
+      profileCompleted: client.profile_completed ?? true,
+    });
   } catch (err) {
     if (err instanceof ConfigError) {
       return Response.json({ error: err.message }, { status: 500 });

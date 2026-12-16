@@ -3,6 +3,16 @@
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import QrCode from "@/components/QrCode";
+import {
+  fetchAdminAnalytics,
+  fetchStaffClients,
+  fetchStaffServices,
+  fetchStaffStats,
+  saveAdminService,
+  submitStaffBroadcast,
+  submitStaffStamp,
+  toggleAdminService,
+} from "@/lib/client-api";
 import type {
   ActionResult,
   AnalyticsData,
@@ -15,42 +25,36 @@ import type {
 
 interface StaffScreenProps {
   salon: SalonInfo;
-  onLoadStats: (pin: string) => Promise<StaffStats & ActionResult>;
-  onLoadClients: (pin: string, query?: string) => Promise<{ clients: StaffClientItem[]; error?: string }>;
-  onLoadServices: (pin: string) => Promise<{ services: ServiceItem[]; error?: string }>;
-  onSaveService: (
-    pin: string,
-    payload: { id?: string; department: string; name: string; price: number }
-  ) => Promise<ActionResult & { service?: ServiceItem }>;
-  onToggleService: (pin: string, id: string, active: boolean) => Promise<ActionResult>;
-  onLoadAnalytics: (pin: string, range: "7d" | "30d" | "all") => Promise<{ analytics?: AnalyticsData; error?: string }>;
-  onStamp: (pin: string, phone: string, serviceId?: string) => Promise<ActionResult>;
-  onBroadcast: (pin: string, text: string) => Promise<ActionResult>;
 }
 
 type StaffTab = "clients" | "stamp" | "services" | "analytics" | "message" | "qr";
 
-const DEPARTMENTS = ["Hair", "Nails", "Barber", "Beauty"];
+const DEPARTMENTS = [
+  "Haircut",
+  "Dreadlocks",
+  "Manicure",
+  "Pedicure",
+  "Lashes",
+  "Adults Braids",
+  "Relaxers",
+  "Other Combos",
+  "Teenage Prices",
+  "Kids Braids",
+  "Retail",
+];
 
-export default function StaffScreen({
-  salon,
-  onLoadStats,
-  onLoadClients,
-  onLoadServices,
-  onSaveService,
-  onToggleService,
-  onLoadAnalytics,
-  onStamp,
-  onBroadcast,
-}: StaffScreenProps) {
+export default function StaffScreen({ salon }: StaffScreenProps) {
   const [pin, setPin] = useState("");
   const [role, setRole] = useState<PortalRole | null>(null);
   const [activeStaffTab, setActiveStaffTab] = useState<StaffTab>("clients");
 
   const [phone, setPhone] = useState("");
   const [stampClientLabel, setStampClientLabel] = useState("");
-  const [selectedDept, setSelectedDept] = useState("Hair");
+  const [selectedDept, setSelectedDept] = useState("Haircut");
   const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [customStyleName, setCustomStyleName] = useState("");
+  const [customStylePrice, setCustomStylePrice] = useState("");
+  const [priceFilterDept, setPriceFilterDept] = useState("All");
 
   const [search, setSearch] = useState("");
   const [text, setText] = useState("Quiet Tuesday: 10% off any service today. Reply STOP to opt out.");
@@ -61,7 +65,7 @@ export default function StaffScreen({
 
   // Editable service form (Admin)
   const [editId, setEditId] = useState<string | undefined>(undefined);
-  const [svcDept, setSvcDept] = useState("Hair");
+  const [svcDept, setSvcDept] = useState("Haircut");
   const [svcName, setSvcName] = useState("");
   const [svcPrice, setSvcPrice] = useState("");
 
@@ -78,9 +82,9 @@ export default function StaffScreen({
 
   async function refreshAll(queryText = search, analyticsRange = range) {
     const [statsRes, clientsRes, servicesRes] = await Promise.all([
-      onLoadStats(pin),
-      onLoadClients(pin, queryText),
-      onLoadServices(pin),
+      fetchStaffStats(pin, salon.slug),
+      fetchStaffClients(pin, queryText, salon.slug),
+      fetchStaffServices(pin, salon.slug),
     ]);
     if (statsRes.error) {
       setOut({ error: statsRes.error });
@@ -99,7 +103,7 @@ export default function StaffScreen({
     setRole(nextRole);
 
     if (nextRole === "admin") {
-      const aRes = await onLoadAnalytics(pin, analyticsRange);
+      const aRes = await fetchAdminAnalytics(pin, analyticsRange, salon.slug);
       if (aRes.analytics) setAnalytics(aRes.analytics);
     }
     return true;
@@ -115,11 +119,17 @@ export default function StaffScreen({
     }
   }
 
-  async function stampAndRefresh(targetPhone: string, serviceId?: string) {
-    const res = await runAction(() => onStamp(pin, targetPhone, serviceId));
+  async function stampAndRefresh(
+    targetPhone: string,
+    serviceId?: string,
+    custom?: { name: string; price: number }
+  ) {
+    const res = await runAction(() => submitStaffStamp(pin, targetPhone, serviceId, custom, salon.slug));
     setOut(res);
     if (res.ok) {
       setSelectedServiceId("");
+      setCustomStyleName("");
+      setCustomStylePrice("");
       await refreshAll();
     }
   }
@@ -129,6 +139,7 @@ export default function StaffScreen({
   const activeServices = services.filter((s) => s.active);
   const availableDepts = Array.from(new Set([...DEPARTMENTS, ...activeServices.map((s) => s.department)]));
   const deptServices = activeServices.filter((s) => s.department === selectedDept);
+  const counterJoinUrl = origin ? `${origin}/?salon=${encodeURIComponent(salon.slug)}` : "";
 
   const tabs: ReadonlyArray<[StaffTab, string]> = isAdmin
     ? [
@@ -149,6 +160,8 @@ export default function StaffScreen({
     <AppShell
       salonName={salon.name}
       tagline={isAdmin ? "Admin Portal" : "Staff Portal"}
+      salonSlug={salon.slug}
+      logoUrl={salon.logoUrl}
       activeTab="staff"
     >
       {!role ? (
@@ -171,7 +184,12 @@ export default function StaffScreen({
             type="button"
             className="btn"
             disabled={busy || !pin.trim()}
-            onClick={() => runAction(async () => { await refreshAll(); return {}; })}
+            onClick={() =>
+              runAction(async () => {
+                await refreshAll();
+                return {};
+              })
+            }
           >
             {busy ? "Unlocking…" : "Unlock Portal"}
           </button>
@@ -245,7 +263,7 @@ export default function StaffScreen({
 
               <div className="box">
                 <h3>Client Directory</h3>
-                <p className="box-sub">Search by name, phone, or Member Number (e.g. FL-5678-07).</p>
+                <p className="box-sub">Search by name, phone, or Member Number.</p>
                 <div className="search-row">
                   <input
                     type="text"
@@ -259,14 +277,21 @@ export default function StaffScreen({
                     className="btn alt"
                     style={{ width: "auto", marginTop: 6, padding: "12px 16px" }}
                     disabled={busy}
-                    onClick={() => runAction(async () => { await refreshAll(search); return {}; })}
+                    onClick={() =>
+                      runAction(async () => {
+                        await refreshAll(search);
+                        return {};
+                      })
+                    }
                   >
                     Find
                   </button>
                 </div>
 
                 {clients.length === 0 ? (
-                  <p className="box-sub" style={{ marginTop: 8 }}>No matching clients yet.</p>
+                  <p className="box-sub" style={{ marginTop: 8 }}>
+                    No matching clients yet.
+                  </p>
                 ) : (
                   <div className="hist-list" style={{ marginTop: 10 }}>
                     {clients.map((c) => {
@@ -276,7 +301,7 @@ export default function StaffScreen({
                           <div className="client-meta">
                             <strong>{c.name}</strong>
                             <span>
-                              {c.memberNumber || c.phone} · {Math.min(8, c.halves / 2)}/8 stamps
+                              {c.phone} · {Math.min(8, c.halves / 2)}/8 stamps
                             </span>
                             <span
                               className={`tag ${
@@ -285,11 +310,13 @@ export default function StaffScreen({
                             >
                               {freeReady
                                 ? `🎁 Free service ready${c.freeAllowance > 0 ? ` (Up to R${c.freeAllowance})` : ""}`
-                                : !c.firstCutDone && c.hasReferrer
-                                  ? "Referred · 1st visit credits referrer"
-                                  : c.firstCutDone
-                                    ? "Returning client"
-                                    : "No visits yet"}
+                                : !c.profileCompleted
+                                  ? "Walk-in · Profile pending at home"
+                                  : !c.firstCutDone && c.hasReferrer
+                                    ? "Referred · 1st visit credits referrer"
+                                    : c.firstCutDone
+                                      ? "Returning client"
+                                      : "No visits yet"}
                             </span>
                           </div>
                           <button
@@ -301,7 +328,7 @@ export default function StaffScreen({
                                 stampAndRefresh(c.phone);
                               } else {
                                 setPhone(c.phone);
-                                setStampClientLabel(`${c.name} (${c.memberNumber || c.phone})`);
+                                setStampClientLabel(`${c.name} (${c.phone})`);
                                 setActiveStaffTab("stamp");
                                 setOut({});
                               }
@@ -324,12 +351,12 @@ export default function StaffScreen({
               <p className="box-sub">
                 {stampClientLabel
                   ? `Stamping: ${stampClientLabel}`
-                  : "Enter client phone, choose department and service."}
+                  : "Enter existing or new walk-in client's phone number, then pick a service."}
               </p>
               <input
                 type="tel"
                 aria-label="Client phone"
-                placeholder="Client phone number"
+                placeholder="Client phone number, e.g. 071 234 5678"
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
@@ -339,7 +366,7 @@ export default function StaffScreen({
 
               <span className="field-label">Department</span>
               <div className="dept-pills">
-                {availableDepts.map((dept) => (
+                {[...availableDepts, "Other"].map((dept) => (
                   <button
                     key={dept}
                     type="button"
@@ -354,33 +381,74 @@ export default function StaffScreen({
                 ))}
               </div>
 
-              <span className="field-label">Select Service</span>
-              {deptServices.length === 0 ? (
-                <p className="box-sub">No active services in {selectedDept}.</p>
+              {selectedDept === "Other" ? (
+                <>
+                  <span className="field-label">Custom Style &amp; Price</span>
+                  <input
+                    type="text"
+                    aria-label="Custom style name"
+                    placeholder="Write style name, e.g. Custom Half-Up Braids"
+                    value={customStyleName}
+                    onChange={(e) => setCustomStyleName(e.target.value)}
+                  />
+                  <input
+                    type="tel"
+                    aria-label="Custom style price"
+                    placeholder="Price in Rands, e.g. 220"
+                    value={customStylePrice}
+                    onChange={(e) => setCustomStylePrice(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={
+                      busy ||
+                      !phone.trim() ||
+                      !customStyleName.trim() ||
+                      !customStylePrice.trim() ||
+                      !Number.isFinite(Number(customStylePrice))
+                    }
+                    onClick={() =>
+                      stampAndRefresh(phone, undefined, {
+                        name: customStyleName,
+                        price: Number(customStylePrice),
+                      })
+                    }
+                  >
+                    {busy ? "Saving…" : "Confirm Custom Style & Stamp"}
+                  </button>
+                </>
               ) : (
-                <div className="svc-picker">
-                  {deptServices.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`svc-choice ${selectedServiceId === s.id ? "active" : ""}`}
-                      onClick={() => setSelectedServiceId(s.id)}
-                    >
-                      <span>{s.name}</span>
-                      <strong>R{s.price}</strong>
-                    </button>
-                  ))}
-                </div>
-              )}
+                <>
+                  <span className="field-label">Select Service</span>
+                  {deptServices.length === 0 ? (
+                    <p className="box-sub">No active services in {selectedDept}.</p>
+                  ) : (
+                    <div className="svc-picker">
+                      {deptServices.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`svc-choice ${selectedServiceId === s.id ? "active" : ""}`}
+                          onClick={() => setSelectedServiceId(s.id)}
+                        >
+                          <span>{s.name}</span>
+                          <strong>R{s.price}</strong>
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || !phone.trim() || !selectedServiceId}
-                onClick={() => stampAndRefresh(phone, selectedServiceId)}
-              >
-                {busy ? "Saving…" : "Confirm Visit & Stamp"}
-              </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy || !phone.trim() || !selectedServiceId}
+                    onClick={() => stampAndRefresh(phone, selectedServiceId)}
+                  >
+                    {busy ? "Saving…" : "Confirm Visit & Stamp"}
+                  </button>
+                </>
+              )}
             </div>
           )}
 
@@ -417,12 +485,16 @@ export default function StaffScreen({
                   disabled={busy || !svcName.trim() || !svcPrice.trim()}
                   onClick={async () => {
                     const res = await runAction(() =>
-                      onSaveService(pin, {
-                        id: editId,
-                        department: svcDept,
-                        name: svcName,
-                        price: Number(svcPrice),
-                      })
+                      saveAdminService(
+                        pin,
+                        {
+                          id: editId,
+                          department: svcDept,
+                          name: svcName,
+                          price: Number(svcPrice),
+                        },
+                        salon.slug
+                      )
                     );
                     setOut(res);
                     if (res.ok) {
@@ -451,46 +523,62 @@ export default function StaffScreen({
               </div>
 
               <div className="box">
-                <h3>Current Price List</h3>
-                <div className="hist-list">
-                  {services.map((s) => (
-                    <div key={s.id} className="client-row" style={!s.active ? { opacity: 0.55 } : undefined}>
-                      <div className="client-meta">
-                        <strong>
-                          {s.name} · R{s.price}
-                        </strong>
-                        <span>
-                          {s.department} {!s.active ? "· Hidden" : ""}
-                        </span>
-                      </div>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn alt stamp-mini"
-                          onClick={() => {
-                            setEditId(s.id);
-                            setSvcDept(s.department);
-                            setSvcName(s.name);
-                            setSvcPrice(String(s.price));
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn stamp-mini"
-                          disabled={busy}
-                          onClick={async () => {
-                            const res = await runAction(() => onToggleService(pin, s.id, !s.active));
-                            setOut(res);
-                            if (res.ok) await refreshAll();
-                          }}
-                        >
-                          {s.active ? "Hide" : "Show"}
-                        </button>
-                      </div>
-                    </div>
+                <h3>Current Price List ({services.length})</h3>
+                <div className="dept-pills" style={{ marginBottom: 10 }}>
+                  {["All", ...availableDepts].map((dept) => (
+                    <button
+                      key={dept}
+                      type="button"
+                      className={`dept-pill ${priceFilterDept === dept ? "active" : ""}`}
+                      onClick={() => setPriceFilterDept(dept)}
+                    >
+                      {dept}
+                    </button>
                   ))}
+                </div>
+                <div className="hist-list">
+                  {services
+                    .filter((s) => priceFilterDept === "All" || s.department === priceFilterDept)
+                    .map((s) => (
+                      <div key={s.id} className="client-row" style={!s.active ? { opacity: 0.55 } : undefined}>
+                        <div className="client-meta">
+                          <strong>
+                            {s.name} · R{s.price}
+                          </strong>
+                          <span>
+                            {s.department} {!s.active ? "· Hidden" : ""}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn alt stamp-mini"
+                            onClick={() => {
+                              setEditId(s.id);
+                              setSvcDept(s.department);
+                              setSvcName(s.name);
+                              setSvcPrice(String(s.price));
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn stamp-mini"
+                            disabled={busy}
+                            onClick={async () => {
+                              const res = await runAction(() =>
+                                toggleAdminService(pin, s.id, !s.active, salon.slug)
+                              );
+                              setOut(res);
+                              if (res.ok) await refreshAll();
+                            }}
+                          >
+                            {s.active ? "Hide" : "Show"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                 </div>
               </div>
             </>
@@ -515,7 +603,7 @@ export default function StaffScreen({
                     className={`dept-pill ${range === r ? "active" : ""}`}
                     onClick={async () => {
                       setRange(r);
-                      const res = await onLoadAnalytics(pin, r);
+                      const res = await fetchAdminAnalytics(pin, r, salon.slug);
                       if (res.analytics) setAnalytics(res.analytics);
                     }}
                   >
@@ -557,7 +645,7 @@ export default function StaffScreen({
                       </div>
 
                       <span className="field-label">Top Services</span>
-                      <div className="hist-list">
+                      <div className="hist-list" style={{ marginBottom: 14 }}>
                         {analytics.topServices.map((s) => (
                           <div key={`${s.department}-${s.serviceName}`} className="hist-item">
                             <div>
@@ -570,6 +658,31 @@ export default function StaffScreen({
                           </div>
                         ))}
                       </div>
+
+                      {analytics.recentReviews.length > 0 && (
+                        <>
+                          <span className="field-label">Client Reviews (For Website)</span>
+                          <div className="hist-list">
+                            {analytics.recentReviews.map((rev) => (
+                              <div key={rev.id} className="dept-stat">
+                                <div className="dept-stat-top">
+                                  <strong>
+                                    {rev.clientName} · {rev.rating}★
+                                  </strong>
+                                  <span>
+                                    {rev.serviceName} · {rev.dateLabel}
+                                  </span>
+                                </div>
+                                {rev.comment && (
+                                  <p style={{ margin: 0, fontSize: 13, color: "#334155" }}>
+                                    “{rev.comment}”
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </>
                   )}
                 </>
@@ -591,7 +704,7 @@ export default function StaffScreen({
                 disabled={busy}
                 onClick={async () => {
                   if (confirm("Send to all opted-in clients?")) {
-                    setOut(await runAction(() => onBroadcast(pin, text)));
+                    setOut(await runAction(() => submitStaffBroadcast(pin, text, salon.slug)));
                   }
                 }}
               >
@@ -600,12 +713,12 @@ export default function StaffScreen({
             </div>
           )}
 
-          {activeStaffTab === "qr" && origin && (
+          {activeStaffTab === "qr" && counterJoinUrl && (
             <div className="box">
               <h3>Counter QR Code</h3>
               <p className="box-sub">Print and place this at reception so clients can scan to join.</p>
-              <QrCode value={origin} size={190} label="Counter join QR code" />
-              <div className="link">{origin}</div>
+              <QrCode value={counterJoinUrl} size={190} label="Counter join QR code" />
+              <div className="link">{counterJoinUrl}</div>
               <button type="button" className="btn alt" onClick={() => window.print()}>
                 Print Counter QR
               </button>

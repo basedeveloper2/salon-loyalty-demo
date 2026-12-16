@@ -1,12 +1,13 @@
 :root {
-  --navy: #111a2e;
-  --navy-2: #1b2742;
-  --ink: #0f172a;
-  --mute: #7c869a;
-  --bg: #eef1f6;
-  --line: #cfd5e0;
-  --pill-bg: #eaedf3;
-  --gold-glow: rgba(241, 206, 122, 0.72);
+  --navy: #141418;
+  --navy-2: #24242b;
+  --accent: #e8650a;
+  --ink: #111115;
+  --mute: #767c8a;
+  --bg: #f4f3f2;
+  --line: #d4d6dc;
+  --pill-bg: #ececef;
+  --gold-glow: rgba(232, 101, 10, 0.48);
 }
 
 * {
@@ -156,7 +157,26 @@ body {
 /* Brand lockup */
 .brand-lockup {
   text-align: center;
-  margin: 2px 0 20px;
+  margin: 4px 0 18px;
+}
+
+.brand-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 8px 14px;
+  box-shadow: 0 8px 24px rgba(17, 17, 21, 0.08);
+  margin-bottom: 6px;
+}
+
+.brand-logo-img {
+  width: auto;
+  height: 78px;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-emblem {
@@ -225,10 +245,10 @@ body {
   background:
     repeating-linear-gradient(
       125deg,
-      rgba(255, 255, 255, 0.04) 0 18px,
+      rgba(232, 101, 10, 0.08) 0 18px,
       transparent 18px 40px
     ),
-    linear-gradient(135deg, #101829 0%, #1a2640 100%);
+    linear-gradient(135deg, #111115 0%, #23232a 100%);
   color: #fff;
   padding: 20px 20px 30px;
 }
@@ -645,6 +665,31 @@ select:focus {
   color: var(--navy);
 }
 
+.lcard-vip {
+  border: 1px solid rgba(232, 101, 10, 0.22);
+  box-shadow: 0 22px 48px rgba(17, 17, 21, 0.2);
+}
+
+.lcard-brand-chip {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1.5px solid rgba(232, 101, 10, 0.55);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.lcard-count-badge {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--navy);
+  background: var(--pill-bg);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
 .stamp-badge {
   position: absolute;
   top: -4px;
@@ -652,7 +697,7 @@ select:focus {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: var(--navy);
+  background: var(--accent);
   color: #fff;
   border: 2px solid #fff;
   display: grid;
@@ -683,11 +728,11 @@ select:focus {
   color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 0 0 3px #f6e3b0, 0 0 14px var(--gold-glow);
+  box-shadow: 0 0 0 3px #fed7aa, 0 0 14px var(--gold-glow);
 }
 
 .gift-circle.ready {
-  box-shadow: 0 0 0 3px #f3c860, 0 0 18px rgba(243, 200, 96, 0.9);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 18px rgba(232, 101, 10, 0.75);
 }
 
 .gift-label {
@@ -714,10 +759,10 @@ select:focus {
   background:
     repeating-linear-gradient(
       125deg,
-      rgba(255, 255, 255, 0.04) 0 16px,
+      rgba(232, 101, 10, 0.08) 0 16px,
       transparent 16px 36px
     ),
-    linear-gradient(135deg, #101829 0%, #1a2640 100%);
+    linear-gradient(135deg, #111115 0%, #23232a 100%);
   color: #fff;
   text-align: center;
   padding: 18px 18px 14px;

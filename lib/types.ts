@@ -1,6 +1,10 @@
 export interface SalonInfo {
+  id?: string;
+  slug: string;
   name: string;
   tagline: string;
+  logoUrl: string;
+  accentColor: string;
 }
 
 export interface StampEntry {
@@ -9,19 +13,36 @@ export interface StampEntry {
   description: string;
 }
 
+export interface PendingReview {
+  stampId: string;
+  serviceName: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  clientName: string;
+  serviceName: string;
+  rating: number;
+  comment: string;
+  dateLabel: string;
+}
+
 export interface CardViewData {
   token: string;
+  salonSlug: string;
   clientName: string;
   memberNumber: string;
   phone: string;
   birthDay: number | null;
   birthMonth: number | null;
+  profileCompleted: boolean;
   halves: number;
   inviteLink: string;
   whatsappShareUrl: string;
   referralsJoined: number;
   waOptIn: boolean;
   memberSinceLabel: string;
+  pendingReview: PendingReview | null;
   history: StampEntry[];
 }
 
@@ -49,6 +70,7 @@ export interface StaffClientItem {
   name: string;
   phone: string;
   memberNumber: string;
+  profileCompleted: boolean;
   halves: number;
   firstCutDone: boolean;
   hasReferrer: boolean;
@@ -74,6 +96,7 @@ export interface AnalyticsData {
   totalRevenue: number;
   departments: DepartmentMetric[];
   topServices: TopServiceMetric[];
+  recentReviews: ReviewItem[];
 }
 
 export interface ActionResult {
@@ -82,6 +105,7 @@ export interface ActionResult {
 }
 
 export interface JoinRequest {
+  salonSlug?: string;
   name: string;
   phone: string;
   specialCode: string;
@@ -93,12 +117,14 @@ export interface JoinRequest {
 }
 
 export interface LoginRequest {
-  memberNumber: string;
+  salonSlug?: string;
+  identifier: string;
 }
 
 export interface JoinResponse {
   token?: string;
   memberNumber?: string;
+  profileCompleted?: boolean;
   error?: string;
 }
 

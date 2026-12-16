@@ -1,11 +1,12 @@
 import { buildMemberNumber } from "@/lib/member-number";
-import { ConfigError, normPhone, salon } from "@/lib/supabase";
 import {
-  createClientWithConsent,
+  createOrCompleteClient,
   findClientByCode,
   findClientByMemberNumber,
   findClientByPhone,
+  resolveSalon,
 } from "@/lib/store";
+import { ConfigError, normPhone } from "@/lib/supabase";
 
 const TERMS = "I agree to the loyalty programme terms and privacy notice.";
 const WA = "Send me offers and reminders on WhatsApp. Reply STOP anytime.";
@@ -19,6 +20,7 @@ function isValidMonthDay(day: number, month: number): boolean {
 
 export async function POST(req: Request) {
   let body: {
+    salonSlug?: unknown;
     name?: unknown;
     phone?: unknown;
     specialCode?: unknown;
@@ -34,7 +36,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { name, phone: rawPhone, specialCode: rawSpecial, birthDay, birthMonth, terms, wa, ref } = body ?? {};
+  const { salonSlug, name, phone: rawPhone, specialCode: rawSpecial, birthDay, birthMonth, terms, wa, ref } =
+    body ?? {};
   if (!terms) {
     return Response.json({ error: "Please accept the terms to get your card." }, { status: 400 });
   }
@@ -61,16 +64,24 @@ export async function POST(req: Request) {
     return Response.json({ error: "Select a valid birth day and month." }, { status: 400 });
   }
 
-  const memberNumber = buildMemberNumber(salon().name, phone, specialCode);
-
   try {
-    const existingByPhone = await findClientByPhone(phone);
-    if (existingByPhone) {
-      return Response.json({ token: existingByPhone.token, memberNumber: existingByPhone.member_number });
+    const salon = await resolveSalon({
+      slug: typeof salonSlug === "string" ? salonSlug : undefined,
+      host: req.headers.get("host") ?? undefined,
+    });
+    const memberNumber = buildMemberNumber(salon.name, phone, specialCode);
+
+    const existingByPhone = await findClientByPhone(salon.id, phone);
+    if (existingByPhone && existingByPhone.profile_completed) {
+      return Response.json({
+        token: existingByPhone.token,
+        memberNumber: existingByPhone.member_number,
+        profileCompleted: true,
+      });
     }
 
-    const existingByMember = await findClientByMemberNumber(memberNumber);
-    if (existingByMember) {
+    const existingByMember = await findClientByMemberNumber(salon.id, memberNumber);
+    if (existingByMember && existingByMember.id !== existingByPhone?.id) {
       return Response.json(
         { error: "That member number is already taken. Please choose a different special ending." },
         { status: 409 }
@@ -79,14 +90,15 @@ export async function POST(req: Request) {
 
     let referrerId: string | null = null;
     const refCode = typeof ref === "string" ? ref.trim() : "";
-    if (refCode) {
-      const refClient = await findClientByCode(refCode);
+    if (refCode && !existingByPhone) {
+      const refClient = await findClientByCode(salon.id, refCode);
       if (refClient && refClient.phone !== phone) {
         referrerId = refClient.id;
       }
     }
 
-    const client = await createClientWithConsent({
+    const client = await createOrCompleteClient(salon.id, {
+      existingProvisionalId: existingByPhone?.id,
       name: cleanName,
       memberNumber,
       phone,
@@ -98,7 +110,11 @@ export async function POST(req: Request) {
       waText: WA,
     });
 
-    return Response.json({ token: client.token, memberNumber: client.member_number });
+    return Response.json({
+      token: client.token,
+      memberNumber: client.member_number,
+      profileCompleted: true,
+    });
   } catch (err) {
     if (err instanceof ConfigError) {
       return Response.json({ error: err.message }, { status: 500 });

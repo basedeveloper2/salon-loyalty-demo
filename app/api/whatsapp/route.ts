@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { resolveSalon, updateClientWaOptIn } from "@/lib/store";
 import { ConfigError, normPhone } from "@/lib/supabase";
-import { updateClientWaOptIn } from "@/lib/store";
 import { sendText } from "@/lib/whatsapp";
 
 // Webhook verification (Meta calls this once when you register the webhook URL)
@@ -42,6 +42,11 @@ export async function POST(req: Request) {
   }
 
   try {
+    const salon = await resolveSalon({
+      slug: new URL(req.url).searchParams.get("salon") ?? undefined,
+      host: req.headers.get("host") ?? undefined,
+    });
+
     for (const m of body?.entry?.[0]?.changes?.[0]?.value?.messages ?? []) {
       const t = (m.text?.body || "").trim().toUpperCase();
       if (!["STOP", "START"].includes(t)) continue;
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
       if (!phone) continue;
 
       const on = t === "START";
-      const updatedPhone = await updateClientWaOptIn(phone, on, t);
+      const updatedPhone = await updateClientWaOptIn(salon.id, phone, on, t);
       if (!updatedPhone) continue;
 
       await sendText(

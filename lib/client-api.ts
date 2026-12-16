@@ -28,18 +28,22 @@ async function postJson<T>(
 export async function submitJoin(payload: JoinRequest): Promise<JoinResponse> {
   try {
     const { ok, data } = await postJson<JoinResponse>("/api/join", payload);
-    if (ok && data?.token) return { token: data.token, memberNumber: data.memberNumber };
+    if (ok && data?.token) {
+      return { token: data.token, memberNumber: data.memberNumber, profileCompleted: data.profileCompleted };
+    }
     return { error: data?.error || "Could not create card. Please try again." };
   } catch {
     return { error: "Network error. Please check your connection and try again." };
   }
 }
 
-export async function submitLoginByMemberNumber(payload: LoginRequest): Promise<JoinResponse> {
+export async function submitLoginByIdentifier(payload: LoginRequest): Promise<JoinResponse> {
   try {
     const { ok, data } = await postJson<JoinResponse>("/api/login", payload);
-    if (ok && data?.token) return { token: data.token, memberNumber: data.memberNumber };
-    return { error: data?.error || "No card found for that member number." };
+    if (ok && data?.token) {
+      return { token: data.token, memberNumber: data.memberNumber, profileCompleted: data.profileCompleted };
+    }
+    return { error: data?.error || "No card found for that phone or member number." };
   } catch {
     return { error: "Network error. Please check your connection and try again." };
   }
@@ -66,9 +70,10 @@ export async function updateProfile(payload: ProfileUpdateRequest): Promise<{ ca
   }
 }
 
-export async function fetchStaffStats(pin: string): Promise<StaffStats & ActionResult> {
+export async function fetchStaffStats(pin: string, salonSlug?: string): Promise<StaffStats & ActionResult> {
   try {
     const { ok, status, data } = await postJson<StaffStats & ActionResult>("/api/admin", {
+      salonSlug,
       pin,
       action: "stats",
     });
@@ -89,10 +94,12 @@ export async function fetchStaffStats(pin: string): Promise<StaffStats & ActionR
 
 export async function fetchStaffClients(
   pin: string,
-  query = ""
+  query = "",
+  salonSlug?: string
 ): Promise<{ clients: StaffClientItem[]; error?: string }> {
   try {
     const { ok, status, data } = await postJson<{ clients?: StaffClientItem[]; error?: string }>("/api/admin", {
+      salonSlug,
       pin,
       action: "clients",
       query,
@@ -107,10 +114,12 @@ export async function fetchStaffClients(
 }
 
 export async function fetchStaffServices(
-  pin: string
+  pin: string,
+  salonSlug?: string
 ): Promise<{ services: ServiceItem[]; error?: string }> {
   try {
     const { ok, status, data } = await postJson<{ services?: ServiceItem[]; error?: string }>("/api/admin", {
+      salonSlug,
       pin,
       action: "services",
     });
@@ -125,10 +134,12 @@ export async function fetchStaffServices(
 
 export async function saveAdminService(
   pin: string,
-  payload: { id?: string; department: string; name: string; price: number }
+  payload: { id?: string; department: string; name: string; price: number },
+  salonSlug?: string
 ): Promise<ActionResult & { service?: ServiceItem }> {
   try {
     const { ok, status, data } = await postJson<ActionResult & { service?: ServiceItem }>("/api/admin", {
+      salonSlug,
       pin,
       action: "save_service",
       ...payload,
@@ -143,10 +154,12 @@ export async function saveAdminService(
 export async function toggleAdminService(
   pin: string,
   id: string,
-  active: boolean
+  active: boolean,
+  salonSlug?: string
 ): Promise<ActionResult> {
   try {
     const { ok, status, data } = await postJson<ActionResult>("/api/admin", {
+      salonSlug,
       pin,
       action: "toggle_service",
       id,
@@ -161,10 +174,12 @@ export async function toggleAdminService(
 
 export async function fetchAdminAnalytics(
   pin: string,
-  range: "7d" | "30d" | "all"
+  range: "7d" | "30d" | "all",
+  salonSlug?: string
 ): Promise<{ analytics?: AnalyticsData; error?: string }> {
   try {
     const { ok, status, data } = await postJson<{ analytics?: AnalyticsData; error?: string }>("/api/admin", {
+      salonSlug,
       pin,
       action: "analytics",
       range,
@@ -176,17 +191,37 @@ export async function fetchAdminAnalytics(
   }
 }
 
+export async function submitReview(payload: {
+  token: string;
+  stampId: string;
+  rating: number;
+  comment: string;
+}): Promise<ActionResult> {
+  try {
+    const { ok, data } = await postJson<ActionResult>("/api/review", payload);
+    if (!ok) return { error: data?.error || "Could not submit review." };
+    return data ?? {};
+  } catch {
+    return { error: "Network error. Please try again." };
+  }
+}
+
 export async function submitStaffStamp(
   pin: string,
   phone: string,
-  serviceId?: string
+  serviceId?: string,
+  custom?: { name: string; price: number },
+  salonSlug?: string
 ): Promise<ActionResult> {
   try {
     const { ok, status, data } = await postJson<ActionResult>("/api/admin", {
+      salonSlug,
       pin,
       action: "stamp",
       phone,
       serviceId,
+      customName: custom?.name,
+      customPrice: custom?.price,
     });
     if (!ok) return { error: data?.error || `Request failed (${status}).` };
     return data ?? {};
@@ -195,9 +230,14 @@ export async function submitStaffStamp(
   }
 }
 
-export async function submitStaffBroadcast(pin: string, text: string): Promise<ActionResult> {
+export async function submitStaffBroadcast(
+  pin: string,
+  text: string,
+  salonSlug?: string
+): Promise<ActionResult> {
   try {
     const { ok, status, data } = await postJson<ActionResult>("/api/admin", {
+      salonSlug,
       pin,
       action: "broadcast",
       text,

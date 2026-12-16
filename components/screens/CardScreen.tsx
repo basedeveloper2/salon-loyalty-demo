@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import LoyaltyCard from "@/components/LoyaltyCard";
+import ReviewPrompt from "@/components/ReviewPrompt";
 import type { CardViewData, SalonInfo } from "@/lib/types";
 
 interface CardScreenProps {
@@ -12,10 +13,19 @@ export default function CardScreen({ salon, card }: CardScreenProps) {
     <AppShell
       salonName={salon.name}
       tagline={salon.tagline}
+      salonSlug={salon.slug}
+      logoUrl={salon.logoUrl}
       activeTab="loyalty"
       cardToken={card.token}
     >
-      <LoyaltyCard clientName={card.clientName} halves={card.halves} salonName={salon.name} />
+      <LoyaltyCard
+        clientName={card.clientName}
+        halves={card.halves}
+        salonName={salon.name}
+        memberNumber={card.memberNumber}
+      />
+
+      <ReviewPrompt token={card.token} pendingReview={card.pendingReview} />
 
       {card.history.length > 0 && (
         <div className="box">

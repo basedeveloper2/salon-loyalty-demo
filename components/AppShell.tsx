@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarberEmblem, BellIcon, HomeIcon, MenuIcon, ScissorsIcon, StarIcon, UserIcon } from "./Icons";
+import { BellIcon, HomeIcon, MenuIcon, ScissorsIcon, StarIcon, UserIcon } from "./Icons";
 import InstallPrompt from "./InstallPrompt";
 
 export type NavTab = "home" | "loyalty" | "profile" | "staff";
@@ -10,6 +10,8 @@ export type NavTab = "home" | "loyalty" | "profile" | "staff";
 interface AppShellProps {
   salonName?: string;
   tagline?: string;
+  salonSlug?: string;
+  logoUrl?: string;
   activeTab: NavTab;
   cardToken?: string;
   hideBottomNav?: boolean;
@@ -19,6 +21,8 @@ interface AppShellProps {
 export default function AppShell({
   salonName = "FL Hair & Beauty Salon",
   tagline = "Hair • Beauty • Grooming",
+  salonSlug = "fl-hair-and-beauty",
+  logoUrl = "/fl-logo.jpg",
   activeTab,
   cardToken,
   hideBottomNav = activeTab === "staff",
@@ -28,10 +32,12 @@ export default function AppShell({
   const [bellOpen, setBellOpen] = useState(false);
   const [savedToken, setSavedToken] = useState<string | undefined>(cardToken);
 
+  const storageKey = `bl_card_token_${salonSlug}`;
+
   useEffect(() => {
     if (cardToken) {
       try {
-        localStorage.setItem("bl_card_token", cardToken);
+        localStorage.setItem(storageKey, cardToken);
       } catch {
         // Ignore storage errors in private browsing
       }
@@ -39,17 +45,17 @@ export default function AppShell({
       return;
     }
     try {
-      const stored = localStorage.getItem("bl_card_token");
+      const stored = localStorage.getItem(storageKey) || localStorage.getItem("bl_card_token");
       if (stored) setSavedToken(stored);
     } catch {
       // Ignore storage errors
     }
-  }, [cardToken]);
+  }, [cardToken, storageKey]);
 
-  const cleanName = salonName.replace(/^the\s+/i, "");
-  const hasThe = /^the\s+/i.test(salonName);
-  const loyaltyHref = savedToken ? `/card/${savedToken}` : "/";
-  const profileHref = savedToken ? `/card/${savedToken}?tab=profile` : "/profile";
+  const salonQuery = salonSlug ? `?salon=${encodeURIComponent(salonSlug)}` : "";
+  const homeHref = `/${salonQuery}`;
+  const loyaltyHref = savedToken ? `/card/${savedToken}` : homeHref;
+  const profileHref = savedToken ? `/card/${savedToken}?tab=profile` : `/profile${salonQuery}`;
 
   return (
     <div className="scene">
@@ -88,7 +94,7 @@ export default function AppShell({
 
         {menuOpen && (
           <nav className="popover menu-pop" aria-label="Quick navigation">
-            <Link href="/" onClick={() => setMenuOpen(false)}>
+            <Link href={homeHref} onClick={() => setMenuOpen(false)}>
               Home &amp; Join
             </Link>
             {savedToken && (
@@ -105,21 +111,15 @@ export default function AppShell({
         {bellOpen && (
           <div className="popover bell-pop" role="status">
             <strong>Salon Updates</strong>
-            <p>Collect 5 scissor stamps to unlock your next Free Cut. Invite friends for a ½ stamp bonus!</p>
+            <p>Collect 8 stamps to unlock a Free Service. Invite friends for a ½ stamp bonus!</p>
           </div>
         )}
 
         {/* Brand Lockup */}
         <div className="brand-lockup">
-          <BarberEmblem className="brand-emblem" />
-          {hasThe && (
-            <div className="brand-the">
-              <span />
-              <span>THE</span>
-              <span />
-            </div>
-          )}
-          <h1 className="brand-title">{cleanName}</h1>
+          <div className="brand-logo-wrap">
+            <img src={logoUrl} alt={salonName} className="brand-logo-img" />
+          </div>
           {tagline && <p className="brand-tag">{tagline}</p>}
         </div>
 
@@ -133,7 +133,7 @@ export default function AppShell({
         {/* Floating Bottom Pill Navigation */}
         {!hideBottomNav && (
           <nav className="bottom-nav" aria-label="Primary navigation">
-            <Link href="/" className={`nav-item ${activeTab === "home" ? "active" : ""}`}>
+            <Link href={homeHref} className={`nav-item ${activeTab === "home" ? "active" : ""}`}>
               <HomeIcon width={20} height={20} />
               <span>Home</span>
             </Link>

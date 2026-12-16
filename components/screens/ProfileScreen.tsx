@@ -89,6 +89,8 @@ export default function ProfileScreen({ salon, card: initialCard }: ProfileScree
     <AppShell
       salonName={salon.name}
       tagline={salon.tagline}
+      salonSlug={salon.slug}
+      logoUrl={salon.logoUrl}
       activeTab="profile"
       cardToken={card?.token}
     >
